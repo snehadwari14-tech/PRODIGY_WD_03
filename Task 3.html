@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tic-Tac-Toe Game</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body {
+      background: #f5f7fa;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 370px;
+      margin: 60px auto;
+      background: #fff;
+      padding: 2em;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.09);
+      text-align: center;
+    }
+    h2 {
+      margin-bottom: 1em;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 80px);
+      grid-template-rows: repeat(3, 80px);
+      gap: 8px;
+      margin: 0 auto 1.5em auto;
+      justify-content: center;
+    }
+    .cell {
+      background: #e0e7ef;
+      border-radius: 8px;
+      font-size: 2.3em;
+      color: #222;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background .2s;
+      user-select: none;
+    }
+    .cell:hover {
+      background: #d1e3fa;
+    }
+    .status {
+      font-size: 1.1em;
+      margin-bottom: 1em;
+      min-height: 1.3em;
+    }
+    .controls {
+      margin-top: 1em;
+    }
+    .controls button {
+      font-size: 1em;
+      padding: .7em 1.3em;
+      margin: .3em;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      background: #3498db;
+      color: #fff;
+      transition: background .2s;
+    }
+    .controls button:active {
+      background: #217dbb;
+    }
+    .mode-select {
+      margin-bottom: 1em;
+    }
+    .mode-select select {
+      padding: .4em .9em;
+      font-size: 1em;
+      border-radius: 5px;
+      border: 1px solid #b0b8c1;
+      margin-left: .5em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Tic-Tac-Toe</h2>
+    <div class="mode-select">
+      <label for="mode">Mode:</label>
+      <select id="mode">
+        <option value="pvp">Player vs Player</option>
+        <option value="ai">Player vs AI</option>
+      </select>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="board" id="board"></div>
+    <div class="controls">
+      <button id="resetBtn">Reset</button>
+    </div>
+  </div>
+  <script>
+    // Board and game state
+    let board = Array(9).fill('');
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let mode = 'pvp'; // 'pvp' or 'ai'
+
+    const boardDiv = document.getElementById('board');
+    const statusDiv = document.getElementById('status');
+    const resetBtn = document.getElementById('resetBtn');
+    const modeSelect = document.getElementById('mode');
+
+    // Winning combinations
+    const winCombo = [
+      [0,1,2],[3,4,5],[6,7,8], // rows
+      [0,3,6],[1,4,7],[2,5,8], // cols
+      [0,4,8],[2,4,6] // diags
+    ];
+
+    // Initialize board UI
+    function renderBoard() {
+      boardDiv.innerHTML = '';
+      board.forEach((cell, i) => {
+        const cellDiv = document.createElement('div');
+        cellDiv.className = 'cell';
+        cellDiv.textContent = cell;
+        cellDiv.dataset.index = i;
+        cellDiv.addEventListener('click', onCellClick);
+        boardDiv.appendChild(cellDiv);
+      });
+    }
+
+    // Update status text
+    function updateStatus(msg) {
+      statusDiv.textContent = msg;
+    }
+
+    // Handle cell click
+    function onCellClick(e) {
+      const idx = +e.target.dataset.index;
+      if (!gameActive || board[idx]) return;
+
+      board[idx] = currentPlayer;
+      renderBoard();
+
+      if (checkWin(currentPlayer)) {
+        updateStatus(`${currentPlayer} wins!`);
+        gameActive = false;
+        return;
+      }
+      if (board.every(cell => cell)) {
+        updateStatus('Draw!');
+        gameActive = false;
+        return;
+      }
+
+      if (mode === 'ai' && currentPlayer === 'X') {
+        currentPlayer = 'O';
+        updateStatus("AI's turn...");
+        setTimeout(aiMove, 600);
+      } else {
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        updateStatus(`${currentPlayer}'s turn`);
+      }
+    }
+
+    // Check win for player
+    function checkWin(player) {
+      return winCombo.some(combo => 
+        combo.every(idx => board[idx] === player));
+    }
+
+    // AI move (simple random or minimax)
+    function aiMove() {
+      if (!gameActive) return;
+      // Minimax for unbeatable AI; fallback: pick random empty cell
+      let move = getBestMove(board, 'O');
+      if (move === null) {
+        let empty = board.map((cell, idx) => cell ? null : idx)
+                         .filter(v => v !== null);
+        move = empty[Math.floor(Math.random() * empty.length)];
+      }
+      board[move] = 'O';
+      renderBoard();
+
+      if (checkWin('O')) {
+        updateStatus('O wins!');
+        gameActive = false;
+        return;
+      }
+      if (board.every(cell => cell)) {
+        updateStatus('Draw!');
+        gameActive = false;
+        return;
+      }
+      currentPlayer = 'X';
+      updateStatus("X's turn");
+    }
+
+    // Minimax Algorithm (unbeatable AI)
+    function getBestMove(b, player) {
+      let opponent = player === 'X' ? 'O' : 'X';
+      // Evaluate board
+      let winner = null;
+      if (checkWin('O')) winner = 'O';
+      if (checkWin('X')) winner = 'X';
+      if (winner === 'O') return {score: 1};
+      if (winner === 'X') return {score: -1};
+      if (b.every(cell => cell)) return {score: 0};
+
+      let moves = [];
+      b.forEach((cell, idx) => {
+        if (!cell) {
+          let nextBoard = b.slice();
+          nextBoard[idx] = player;
+          let result = getBestMove(nextBoard, opponent);
+          moves.push({idx, score: result.score});
+        }
+      });
+      // Choose best move
+      if (player === 'O') {
+        let max = Math.max(...moves.map(m => m.score));
+        let best = moves.find(m => m.score === max);
+        return moves.length && typeof best.idx !== 'undefined' ? best.idx : null;
+      } else {
+        let min = Math.min(...moves.map(m => m.score));
+        let best = moves.find(m => m.score === min);
+        return moves.length && typeof best.idx !== 'undefined' ? best.idx : null;
+      }
+    }
+
+    // Reset game
+    function resetGame() {
+      board = Array(9).fill('');
+      currentPlayer = 'X';
+      gameActive = true;
+      renderBoard();
+      updateStatus(`${currentPlayer}'s turn`);
+    }
+
+    // Mode change
+    modeSelect.addEventListener('change', e => {
+      mode = e.target.value;
+      resetGame();
+    });
+
+    resetBtn.addEventListener('click', resetGame);
+
+    // Start game
+    renderBoard();
+    updateStatus(`${currentPlayer}'s turn`);
+  </script>
+</body>
+</html>
